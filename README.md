@@ -17,7 +17,7 @@
 
 <br>
 
-<sub>⚙ <a href="https://github.com/CrimsonHorizon/crimson"><b>crimson</b></a> — the software factory, now open source</sub>
+<sub>⚙ <a href="https://github.com/CrimsonSithria/crimson"><b>crimson</b></a> — the software factory, now open source</sub>
 
 <br>
 
