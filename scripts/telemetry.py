@@ -9,6 +9,9 @@ import urllib.request
 
 LOGIN = "CrimsonSithria"
 ROOT = os.path.join(os.path.dirname(__file__), "..", "assets")
+CADENCE_HOURS = 36
+CADENCE_SECONDS = CADENCE_HOURS * 3600
+CRON_OFFSET_SECONDS = 17 * 60  # matches "17 0,12 * * *" in telemetry.yml
 # GraphQL rejects fine-grained PATs (401), while the default Actions token reads the
 # owner's full contribution calendar; REST search needs the PAT to see private PRs.
 TOKEN_GRAPHQL = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
@@ -80,10 +83,12 @@ def leader(label, value):
 def wheel(x, y, digits, dur, phase):
     """One countdown digit column: stacked glyphs scrolled by a discrete SMIL translate."""
     lh = 20
+    glyphs = list(dict.fromkeys(digits))
+    index = {g: i for i, g in enumerate(glyphs)}
     stack = "".join(
-        f'<text x="{x}" y="{y + i * lh}" font-size="15" fill="#ffb3c0">{g}</text>' for i, g in enumerate(digits)
+        f'<text x="{x}" y="{y + i * lh}" font-size="15" fill="#ffb3c0">{g}</text>' for i, g in enumerate(glyphs)
     )
-    values = ";".join(f"0 {-i * lh}" for i in range(len(digits)))
+    values = ";".join(f"0 {-index[g] * lh}" for g in digits)
     cid = f"w{x}"
     return (
         f'<clipPath id="{cid}"><rect x="{x - 1}" y="{y - 14}" width="12" height="18"/></clipPath>'
@@ -95,19 +100,21 @@ def wheel(x, y, digits, dur, phase):
 
 
 def countdown(x, y, now):
-    """T-H:MM:SS to the next 6h cron boundary, ticking in real time."""
-    period = 6 * 3600
-    day_s = now.hour * 3600 + now.minute * 60 + now.second
-    r0 = period - ((day_s + 0.5) % period)  # half-step off the SMIL boundaries; keeps r0 in (0, period]
+    """T-HH:MM:SS to the next 36h cron boundary, ticking in real time."""
+    period = CADENCE_SECONDS
+    epoch_s = int(now.timestamp())
+    r0 = period - (((epoch_s - CRON_OFFSET_SECONDS) + 0.5) % period)  # half-step off the SMIL boundaries; keeps r0 in (0, period]
+    hours = [f"{h:02d}" for h in range(CADENCE_HOURS - 1, -1, -1)]
     wheels = [  # (offset_x, digit sequence, own period)
-        (0, "543210", period),
-        (24, "543210", 3600),
-        (36, "9876543210", 600),
-        (60, "543210", 60),
-        (72, "9876543210", 10),
+        (0, "".join(h[0] for h in hours), period),
+        (12, "".join(h[1] for h in hours), period),
+        (36, "543210", 3600),
+        (48, "9876543210", 600),
+        (72, "543210", 60),
+        (84, "9876543210", 10),
     ]
-    parts = [f'<text x="{x + 12}" y="{y}" font-size="15" fill="#ffb3c0">:</text>'
-             f'<text x="{x + 48}" y="{y}" font-size="15" fill="#ffb3c0">:</text>']
+    parts = [f'<text x="{x + 24}" y="{y}" font-size="15" fill="#ffb3c0">:</text>'
+             f'<text x="{x + 60}" y="{y}" font-size="15" fill="#ffb3c0">:</text>']
     for dx, digits, p in wheels:
         phase = (p - (r0 % p)) % p
         parts.append(wheel(x + dx, y, digits, p, phase))
@@ -164,7 +171,7 @@ def render_telemetry(d, now):
   <line x1="644" y1="235" x2="912" y2="235" stroke="#ff2a4d" stroke-opacity=".3"/>
   <text x="36" y="284" font-size="13" letter-spacing="1" fill="#6e4a53">&gt; NEXT SYNC&#160;&#160;T-</text>
   {countdown(176, 284, now)}
-  <text x="292" y="284" font-size="13" fill="#6e4a53">UTC · cadence 6h <tspan class="cur" fill="#ff5c72">█</tspan></text>
+  <text x="304" y="284" font-size="13" fill="#6e4a53">UTC · cadence {CADENCE_HOURS}h <tspan class="cur" fill="#ff5c72">█</tspan></text>
 </svg>
 """
 
