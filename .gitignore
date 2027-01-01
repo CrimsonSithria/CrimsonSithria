@@ -2,3 +2,5 @@ preview.html
 preview-shot.png
 __pycache__/
 .DS_Store
+assets/telemetry.svg
+assets/status.svg

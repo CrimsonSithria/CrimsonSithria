@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate assets/telemetry.svg and assets/status.svg from live GitHub data."""
+"""Regenerate telemetry.svg and status.svg from live GitHub data."""
 import datetime
 import html
 import json
@@ -8,7 +8,7 @@ import sys
 import urllib.request
 
 LOGIN = "CrimsonSithria"
-ROOT = os.path.join(os.path.dirname(__file__), "..", "assets")
+ROOT = os.environ.get("TELEMETRY_OUT_DIR") or os.path.join(os.path.dirname(__file__), "..", "assets")
 CADENCE_HOURS = 36
 CADENCE_SECONDS = CADENCE_HOURS * 3600
 CRON_OFFSET_SECONDS = 17 * 60  # matches "17 0,12 * * *" in telemetry.yml
@@ -223,6 +223,7 @@ def main():
     except Exception as e:  # keep the last good panels rather than publish a broken one
         print(f"::warning title=telemetry fetch failed::keeping previous assets: {e}")
         return
+    os.makedirs(ROOT, exist_ok=True)
     with open(os.path.join(ROOT, "telemetry.svg"), "w") as f:
         f.write(render_telemetry(data, now))
     with open(os.path.join(ROOT, "status.svg"), "w") as f:

@@ -22,8 +22,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - name: check 36h cadence
         id: gate
         run: |
@@ -33,7 +31,10 @@ jobs:
           fi
           period=$((36 * 3600))
           now_slot=$(( $(date -u +%s) / period ))
-          last_ts=$(git log -1 --format=%ct -- assets/telemetry.svg)
+          last_ts=0
+          if git fetch --depth=1 origin telemetry 2>/dev/null; then
+            last_ts=$(git log -1 --format=%ct FETCH_HEAD)
+          fi
           last_slot=$(( ${last_ts:-0} / period ))
           if [ "$now_slot" -gt "$last_slot" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
@@ -54,15 +55,22 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.TELEMETRY_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TELEMETRY_OUT_DIR: ${{ runner.temp }}/telemetry
         run: python3 scripts/telemetry.py
-      - name: commit if changed
+      - name: publish to telemetry branch
         if: steps.gate.outputs.run == 'true'
         run: |
+          out="${{ runner.temp }}/telemetry"
+          if [ ! -f "$out/telemetry.svg" ] || [ ! -f "$out/status.svg" ]; then
+            echo "No panels generated; keeping existing telemetry branch"
+            exit 0
+          fi
           git config user.name "osiris-telemetry"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets
-          if ! git diff --cached --quiet; then
-            git commit -m "telemetry: sync $(date -u +'%Y-%m-%dT%H:%MZ')"
-            git pull --rebase -X ours origin main
-            git push
-          fi
+          git branch -D telemetry 2>/dev/null || true
+          git checkout --orphan telemetry
+          git rm -rf --quiet .
+          cp "$out/telemetry.svg" "$out/status.svg" .
+          git add telemetry.svg status.svg
+          git commit -m "telemetry: sync $(date -u +'%Y-%m-%dT%H:%MZ')"
+          git push --force origin telemetry
