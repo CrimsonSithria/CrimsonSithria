@@ -4,7 +4,7 @@
     <img src="assets/hero-dark.svg" alt="crimsonsithria — last letter, first light" width="100%">
   </picture>
 
-  <img src="assets/telemetry.svg" alt="OSIRIS fleet telemetry — live counters, regenerated every six hours" width="100%">
+  <img src="assets/telemetry.svg" alt="OSIRIS fleet telemetry — live counters, regenerated every 36 hours" width="100%">
 
   <img src="assets/status.svg" alt="$ osiris --status" width="100%">
 </div>

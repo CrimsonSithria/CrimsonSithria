@@ -2,7 +2,7 @@ name: telemetry
 
 on:
   schedule:
-    - cron: "0 */6 * * *"
+    - cron: "17 0,12 * * *"
   workflow_dispatch:
   push:
     branches: [main]
@@ -22,7 +22,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: check 36h cadence
+        id: gate
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          period=$((36 * 3600))
+          now_slot=$(( $(date -u +%s) / period ))
+          last_ts=$(git log -1 --format=%ct -- assets/telemetry.svg)
+          last_slot=$(( ${last_ts:-0} / period ))
+          if [ "$now_slot" -gt "$last_slot" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Skipping: already synced in current 36h slot ($now_slot)"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: check token
+        if: steps.gate.outputs.run == 'true'
         env:
           TELEMETRY_TOKEN: ${{ secrets.TELEMETRY_TOKEN }}
         run: |
@@ -30,11 +50,13 @@ jobs:
             echo "::warning title=TELEMETRY_TOKEN missing::falling back to GITHUB_TOKEN — private contribution data will be invisible and panels may stop updating"
           fi
       - name: generate panels
+        if: steps.gate.outputs.run == 'true'
         env:
           GH_TOKEN: ${{ secrets.TELEMETRY_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 scripts/telemetry.py
       - name: commit if changed
+        if: steps.gate.outputs.run == 'true'
         run: |
           git config user.name "osiris-telemetry"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
